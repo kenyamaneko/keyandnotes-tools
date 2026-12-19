@@ -52,11 +52,6 @@ def _log_unresolved_base(
     print(json.dumps(record, ensure_ascii=False), file=sys.stderr)
 
 
-def _log_unparsable_file(path: str) -> None:
-    record = {"level": "Warn", "message": "ファイルを解析できないため、コードの変更とします。", "path": path}
-    print(json.dumps(record, ensure_ascii=False), file=sys.stderr)
-
-
 def run_change_detection(
     argv: Sequence[str],
     detect_change: Callable[..., ChangeDetectionResult],
@@ -85,7 +80,5 @@ def run_change_detection(
         return EXIT_CODE_FAILURE
     if result.base_resolution is not BaseResolution.RESOLVED:
         _log_unresolved_base(result.base_resolution, arguments.pull_request_base, arguments.pushed_before)
-    for path in result.unparsable_paths:
-        _log_unparsable_file(path)
     write_output_file(Path(arguments.output_file), result)
     return EXIT_CODE_SUCCESS
