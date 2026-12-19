@@ -27,9 +27,6 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
       - name: Detect code change
         id: detect
         env:
@@ -39,10 +36,17 @@ jobs:
   test:
     name: test
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # 依存するジョブの失敗でスキップされたジョブは必須のステータスチェックの合格扱いになるため、変更判定が失敗したときもこのジョブを実行して失敗させる
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Fail when change detection failed
+        if: needs.changes.result != 'success'
+        run: |
+          echo '::error::Detect Code Change ジョブが成功していない。そのジョブの失敗したステップのログを確認して直す'
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v7
 
@@ -74,10 +78,17 @@ jobs:
   lint:
     name: lint
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # 依存するジョブの失敗でスキップされたジョブは必須のステータスチェックの合格扱いになるため、変更判定が失敗したときもこのジョブを実行して失敗させる
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Fail when change detection failed
+        if: needs.changes.result != 'success'
+        run: |
+          echo '::error::Detect Code Change ジョブが成功していない。そのジョブの失敗したステップのログを確認して直す'
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v7
 

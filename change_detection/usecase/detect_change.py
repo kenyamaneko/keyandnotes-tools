@@ -5,11 +5,7 @@ from change_detection.domain.base_resolution import (
     classify_unresolved_base,
 )
 from change_detection.domain.change_detection_result import ChangeDetectionResult
-from change_detection.domain.comment_only_diff import is_code_change
-from change_detection.domain.errors import (
-    HeadCommitNotFoundError,
-    UnparsableSourceError,
-)
+from change_detection.domain.errors import HeadCommitNotFoundError
 from change_detection.domain.path_pattern import is_excluded_path, is_in_scope
 from change_detection.port.git_repository import GitRepository
 
@@ -44,24 +40,13 @@ def detect_change(
             has_code_change=True,
             scopes={name: True for name in scopes},
             base_resolution=classify_unresolved_base(base, is_new_branch_push=is_new_branch_push),
-            unparsable_paths=(),
         )
 
-    changed_paths = []
-    unparsable_paths = []
-    for path in repository.list_changed_paths(base, head):
-        if is_excluded_path(path, added_excluded_paths):
-            continue
-        try:
-            if not is_code_change(path, repository.find_file(base, path), repository.find_file(head, path)):
-                continue
-        except UnparsableSourceError:
-            # 解析できないファイルは、コメントだけの変更かを確かめられないため、コードの変更とする。
-            unparsable_paths.append(path)
-        changed_paths.append(path)
+    changed_paths = [
+        path for path in repository.list_changed_paths(base, head) if not is_excluded_path(path, added_excluded_paths)
+    ]
     return ChangeDetectionResult(
         has_code_change=bool(changed_paths),
         scopes={name: any(is_in_scope(path, patterns) for path in changed_paths) for name, patterns in scopes.items()},
         base_resolution=BaseResolution.RESOLVED,
-        unparsable_paths=tuple(unparsable_paths),
     )
