@@ -1,65 +1,10 @@
 import pytest
 
-from version_tag.domain import (
-    NoVersionTagError,
-    UnknownBumpKindError,
-    calculate_next_version_tag,
-)
+from version_tag.domain import NoVersionTagError, select_latest_version
 
 
-class Testバージョンタグ__業務ルール__打つバージョンタグを求める:
-    @pytest.mark.parametrize(
-        ("given", "tag_names"),
-        [
-            pytest.param(
-                "バージョンタグが `v1.4.2` だけあるとき",
-                ["v1.4.2"],
-                id="バージョンタグが_v1ドット4ドット2_だけあるとき_バージョンアップの種類_patch_で_打つバージョンタグを求めると_打つバージョンタグは_v1ドット4ドット3_になる",
-            ),
-            pytest.param(
-                "タグが `v1.4.2`・`v1.5.0-rc1`・`latest` のとき",
-                ["v1.4.2", "v1.5.0-rc1", "latest"],
-                id="タグが_v1ドット4ドット2とv1ドット5ドット0ハイフンrc1とlatest_のとき_バージョンアップの種類_patch_で_打つバージョンタグを求めると_打つバージョンタグは_v1ドット4ドット3_になる",
-            ),
-        ],
-    )
-    def test_calculates_patch_version_tag_from_version_tag_only(
-        self, record_steps, given, tag_names
-    ):
-        record_steps(
-            items=[
-                ("Given", given),
-                ("When", "バージョンアップの種類 patch で、打つバージョンタグを求める"),
-                ("Then", "打つバージョンタグは `v1.4.3` になる"),
-            ],
-        )
-        assert calculate_next_version_tag(tag_names, "patch") == "v1.4.3"
-
-    def test_バージョンタグが_v1ドット4ドット2_だけあるとき_バージョンアップの種類_minor_で_打つバージョンタグを求めると_打つバージョンタグは_v1ドット5ドット0_になる(
-        self, record_steps
-    ):
-        record_steps(
-            items=[
-                ("Given", "バージョンタグが `v1.4.2` だけあるとき"),
-                ("When", "バージョンアップの種類 minor で、打つバージョンタグを求める"),
-                ("Then", "打つバージョンタグは `v1.5.0` になる"),
-            ],
-        )
-        assert calculate_next_version_tag(["v1.4.2"], "minor") == "v1.5.0"
-
-    def test_バージョンタグが_v1ドット4ドット2_だけあるとき_バージョンアップの種類_major_で_打つバージョンタグを求めると_打つバージョンタグは_v2ドット0ドット0_になる(
-        self, record_steps
-    ):
-        record_steps(
-            items=[
-                ("Given", "バージョンタグが `v1.4.2` だけあるとき"),
-                ("When", "バージョンアップの種類 major で、打つバージョンタグを求める"),
-                ("Then", "打つバージョンタグは `v2.0.0` になる"),
-            ],
-        )
-        assert calculate_next_version_tag(["v1.4.2"], "major") == "v2.0.0"
-
-    def test_バージョンタグが_v1ドット2ドット0とv1ドット10ドット0とv1ドット9ドット0_の_3_件あるとき_バージョンアップの種類_patch_で_打つバージョンタグを求めると_打つバージョンタグは_v1ドット10ドット1_になる(
+class Testバージョンタグ__最新バージョンの選定:
+    def test_バージョンタグが_v1ドット2ドット0とv1ドット10ドット0とv1ドット9ドット0_の_3_件あるとき_タグ名の一覧から最新バージョンを選定すると_最新バージョンは_v1ドット10ドット0_になる(
         self, record_steps
     ):
         record_steps(
@@ -68,69 +13,48 @@ class Testバージョンタグ__業務ルール__打つバージョンタグを
                     "Given",
                     "バージョンタグが `v1.2.0`・`v1.10.0`・`v1.9.0` の 3 件あるとき",
                 ),
-                ("When", "バージョンアップの種類 patch で、打つバージョンタグを求める"),
-                ("Then", "打つバージョンタグは `v1.10.1` になる"),
+                ("When", "タグ名の一覧から最新バージョンを選定する"),
+                ("Then", "最新バージョンは `v1.10.0` になる"),
             ],
         )
-        assert (
-            calculate_next_version_tag(["v1.2.0", "v1.10.0", "v1.9.0"], "patch")
-            == "v1.10.1"
-        )
 
-    @pytest.mark.parametrize(
-        ("given", "tag_names"),
-        [
-            pytest.param(
-                "タグが `latest` だけのとき",
-                ["latest"],
-                id="タグが_latest_だけのとき_バージョンアップの種類_patch_で_打つバージョンタグを求めると_バージョンタグが無く_最初のバージョンタグは手で打つ必要があることを示すエラーになる",
-            ),
-            pytest.param(
-                "タグが 1 つも無いとき",
-                [],
-                id="タグが_1_つも無いとき_バージョンアップの種類_patch_で_打つバージョンタグを求めると_バージョンタグが無く_最初のバージョンタグは手で打つ必要があることを示すエラーになる",
-            ),
-        ],
-    )
-    def test_fails_to_calculate_version_tag_without_version_tag(
-        self, record_steps, given, tag_names
+        latest_version = select_latest_version(["v1.2.0", "v1.10.0", "v1.9.0"])
+
+        assert latest_version == (1, 10, 0)
+
+    def test_タグが_v1ドット4ドット2とv1ドット5ドット0ハイフンrc1とlatest_のとき_タグ名の一覧から最新バージョンを選定すると_最新バージョンは_v1ドット4ドット2_になる(
+        self, record_steps
     ):
         record_steps(
             items=[
-                ("Given", given),
-                ("When", "バージョンアップの種類 patch で、打つバージョンタグを求める"),
+                ("Given", "タグが `v1.4.2`・`v1.5.0-rc1`・`latest` のとき"),
+                ("When", "タグ名の一覧から最新バージョンを選定する"),
+                ("Then", "最新バージョンは `v1.4.2` になる"),
+            ],
+        )
+
+        latest_version = select_latest_version(["v1.4.2", "v1.5.0-rc1", "latest"])
+
+        assert latest_version == (1, 4, 2)
+
+    def test_タグが_latest_だけのとき_タグ名の一覧から最新バージョンを選定すると_バージョンタグが無く_最初のバージョンタグは手で打つ必要があることを示すエラーになる(
+        self, record_steps
+    ):
+        record_steps(
+            items=[
+                ("Given", "タグが `latest` だけのとき"),
+                ("When", "タグ名の一覧から最新バージョンを選定する"),
                 (
                     "Then",
                     "バージョンタグが無く、最初のバージョンタグは手で打つ必要があることを示すエラーになる",
                 ),
             ],
         )
+
         with pytest.raises(NoVersionTagError) as raised:
-            calculate_next_version_tag(tag_names, "patch")
+            select_latest_version(["latest"])
+
         assert (
             str(raised.value)
             == "バージョンタグが無い。最初のバージョンタグは手で打つ必要がある"
-        )
-
-    def test_バージョンタグが_v1ドット4ドット2_だけあるとき_バージョンアップの種類_hotfix_で_打つバージョンタグを求めると_指定できるバージョンアップの種類は_patchとminorとmajor_であることを示すエラーになる(
-        self, record_steps
-    ):
-        record_steps(
-            items=[
-                ("Given", "バージョンタグが `v1.4.2` だけあるとき"),
-                (
-                    "When",
-                    "バージョンアップの種類 `hotfix` で、打つバージョンタグを求める",
-                ),
-                (
-                    "Then",
-                    "指定できるバージョンアップの種類は patch・minor・major であることを示すエラーになる",
-                ),
-            ],
-        )
-        with pytest.raises(UnknownBumpKindError) as raised:
-            calculate_next_version_tag(["v1.4.2"], "hotfix")
-        assert (
-            str(raised.value)
-            == "バージョンアップの種類は patch・minor・major のいずれかを指定する必要がある: hotfix"
         )
