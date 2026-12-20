@@ -7,31 +7,26 @@ from version_tag.domain import (
 )
 
 
-class Test本体__バージョンタグ__業務ルール__打つバージョンタグを求める:
+class Testバージョンタグ__業務ルール__打つバージョンタグを求める:
     @pytest.mark.parametrize(
-        ("given", "tag_names", "perspectives"),
+        ("given", "tag_names"),
         [
             pytest.param(
                 "バージョンタグが `v1.4.2` だけあるとき",
                 ["v1.4.2"],
-                (),
                 id="バージョンタグが_v1ドット4ドット2_だけあるとき_バージョンアップの種類_patch_で_打つバージョンタグを求めると_打つバージョンタグは_v1ドット4ドット3_になる",
             ),
             pytest.param(
                 "タグが `v1.4.2`・`v1.5.0-rc1`・`latest` のとき",
                 ["v1.4.2", "v1.5.0-rc1", "latest"],
-                ("エッジケース",),
                 id="タグが_v1ドット4ドット2とv1ドット5ドット0ハイフンrc1とlatest_のとき_バージョンアップの種類_patch_で_打つバージョンタグを求めると_打つバージョンタグは_v1ドット4ドット3_になる",
             ),
         ],
     )
     def test_calculates_patch_version_tag_from_version_tag_only(
-        self, record_case, given, tag_names, perspectives
+        self, record_steps, given, tag_names
     ):
-        record_case(
-            kind="単体テスト",
-            normal_or_abnormal="正常系",
-            perspectives=perspectives,
+        record_steps(
             items=[
                 ("Given", given),
                 ("When", "バージョンアップの種類 patch で、打つバージョンタグを求める"),
@@ -41,11 +36,9 @@ class Test本体__バージョンタグ__業務ルール__打つバージョン�
         assert calculate_next_version_tag(tag_names, "patch") == "v1.4.3"
 
     def test_バージョンタグが_v1ドット4ドット2_だけあるとき_バージョンアップの種類_minor_で_打つバージョンタグを求めると_打つバージョンタグは_v1ドット5ドット0_になる(
-        self, record_case
+        self, record_steps
     ):
-        record_case(
-            kind="単体テスト",
-            normal_or_abnormal="正常系",
+        record_steps(
             items=[
                 ("Given", "バージョンタグが `v1.4.2` だけあるとき"),
                 ("When", "バージョンアップの種類 minor で、打つバージョンタグを求める"),
@@ -55,11 +48,9 @@ class Test本体__バージョンタグ__業務ルール__打つバージョン�
         assert calculate_next_version_tag(["v1.4.2"], "minor") == "v1.5.0"
 
     def test_バージョンタグが_v1ドット4ドット2_だけあるとき_バージョンアップの種類_major_で_打つバージョンタグを求めると_打つバージョンタグは_v2ドット0ドット0_になる(
-        self, record_case
+        self, record_steps
     ):
-        record_case(
-            kind="単体テスト",
-            normal_or_abnormal="正常系",
+        record_steps(
             items=[
                 ("Given", "バージョンタグが `v1.4.2` だけあるとき"),
                 ("When", "バージョンアップの種類 major で、打つバージョンタグを求める"),
@@ -69,11 +60,9 @@ class Test本体__バージョンタグ__業務ルール__打つバージョン�
         assert calculate_next_version_tag(["v1.4.2"], "major") == "v2.0.0"
 
     def test_バージョンタグが_v1ドット2ドット0とv1ドット10ドット0とv1ドット9ドット0_の_3_件あるとき_バージョンアップの種類_patch_で_打つバージョンタグを求めると_打つバージョンタグは_v1ドット10ドット1_になる(
-        self, record_case
+        self, record_steps
     ):
-        record_case(
-            kind="単体テスト",
-            normal_or_abnormal="正常系",
+        record_steps(
             items=[
                 (
                     "Given",
@@ -104,12 +93,9 @@ class Test本体__バージョンタグ__業務ルール__打つバージョン�
         ],
     )
     def test_fails_to_calculate_version_tag_without_version_tag(
-        self, record_case, given, tag_names
+        self, record_steps, given, tag_names
     ):
-        record_case(
-            kind="単体テスト",
-            normal_or_abnormal="異常系",
-            perspectives=["件数・有無"],
+        record_steps(
             items=[
                 ("Given", given),
                 ("When", "バージョンアップの種類 patch で、打つバージョンタグを求める"),
@@ -127,11 +113,9 @@ class Test本体__バージョンタグ__業務ルール__打つバージョン�
         )
 
     def test_バージョンタグが_v1ドット4ドット2_だけあるとき_バージョンアップの種類_hotfix_で_打つバージョンタグを求めると_指定できるバージョンアップの種類は_patchとminorとmajor_であることを示すエラーになる(
-        self, record_case
+        self, record_steps
     ):
-        record_case(
-            kind="単体テスト",
-            normal_or_abnormal="異常系",
+        record_steps(
             items=[
                 ("Given", "バージョンタグが `v1.4.2` だけあるとき"),
                 (

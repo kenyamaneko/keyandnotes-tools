@@ -72,24 +72,11 @@ def detect_code_change(repository, base_commit, output_file):
     return sorted(output_file.read_text(encoding="utf-8").splitlines())
 
 
-def record_case_properties(record_property, *, kind, items):
-    """ケースの種別と項目を、テスト結果の項目として載せる。
-
-    Args:
-        items: (キー, 値) の並び。Given・When・Then の順に、ステップの数だけ並べる。
-    """
-    record_property("種別", kind)
-    for key, value in items:
-        record_property(key, value)
-
-
-class Testシナリオ__必要なテストとビルドだけを_CI_で実行する__通常の動線__ドキュメントの変更の判定からコードの変更の判定まで:
+class Testシナリオテスト__必要なテストとビルドだけを_CI_で実行する:
     def test_リポジトリにREADMEドットmdとbackendスラッシュshipping_feeドットpyがコミットされているとき_READMEドットmdの送料の説明を変更してコミットする_取り込み先のコミットに最初のコミット_変更後のコミットに先頭のコミット_範囲にbackendイコールbackendスラッシュアスタリスクとfrontendイコールfrontendスラッシュアスタリスクを指定して_変更判定のコマンドを実行すると_出力ファイルにchangedイコールfalsebackendイコールfalsefrontendイコールfalseが書かれる_backendスラッシュshipping_feeドットpyのコメントだけを変更してコミットする_取り込み先のコミットに最初のコミット_変更後のコミットに先頭のコミット_範囲にbackendイコールbackendスラッシュアスタリスクとfrontendイコールfrontendスラッシュアスタリスクを指定して_変更判定のコマンドを実行すると_出力ファイルにchangedイコールtruebackendイコールtruefrontendイコールfalseが書かれる(
-        self, record_property, tmp_path
+        self, record_steps, tmp_path
     ):
-        record_case_properties(
-            record_property,
-            kind="シナリオテスト",
+        record_steps(
             items=[
                 ("Given", "リポジトリに『README.md』と『backend/shipping_fee.py』がコミットされているとき"),
                 ("When", "『README.md』の送料の説明を変更してコミットする"),

@@ -26,24 +26,10 @@
     </aside>
 
     <main class="min-w-0">
-      <section id="catalog-header" aria-label="フィルター" class="sticky z-20 -mx-1 mb-4 border border-line bg-surface px-3 py-3 shadow-sm" style="top: env(safe-area-inset-top, 0px)">
-        <div class="flex flex-col gap-3">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span class="w-[4.5rem] text-xs font-medium text-muted">正常異常</span>
-            <div id="na-filter" class="inline-flex overflow-hidden border border-line text-sm" role="group" aria-label="正常異常"></div>
-            <div class="ml-auto flex gap-1.5">
-              <button id="expand" type="button" class="border border-line px-2.5 py-1.5 text-xs text-muted hover:bg-sunken">すべて開く</button>
-              <button id="collapse" type="button" class="border border-line px-2.5 py-1.5 text-xs text-muted hover:bg-sunken">すべて閉じる</button>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span class="w-[4.5rem] text-xs font-medium text-muted">種別</span>
-            <div id="kind-filter" class="flex flex-wrap gap-1.5"></div>
-          </div>
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span class="w-[4.5rem] text-xs font-medium text-muted">観点</span>
-            <div id="perspective-filter" class="flex flex-wrap items-center gap-1.5"></div>
-          </div>
+      <section id="catalog-header" aria-label="カタログヘッダー" class="sticky z-20 -mx-1 mb-4 border border-line bg-surface px-3 py-3 shadow-sm" style="top: env(safe-area-inset-top, 0px)">
+        <div class="flex justify-end gap-1.5">
+          <button id="expand" type="button" class="border border-line px-2.5 py-1.5 text-xs text-muted hover:bg-sunken">すべて開く</button>
+          <button id="collapse" type="button" class="border border-line px-2.5 py-1.5 text-xs text-muted hover:bg-sunken">すべて閉じる</button>
         </div>
       </section>
       <div id="content" class="flex flex-col gap-10"></div>
@@ -58,44 +44,13 @@
   var CASES = DATA.cases;
   // スクロールの端数で、目次のリンクを押した大機能の上端が余白の位置より小数ぶん下になるため、1 px 許容する
   var ROUNDING_TOLERANCE_PX = 1;
-  var KINDS = ['単体テスト', '部品間結合テスト', 'インフラ結合テスト', 'サービス間結合テスト', 'E2Eテスト', 'シナリオテスト'];
-  var REGIONS = DATA.regions;
-  var PERSPECTIVES = DATA.perspectives;
-  var NO_PERSPECTIVE = 'タグなし';
-  var state = { kinds: new Set(), na: '', perspectives: new Set(), openAll: null };
-
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function kindIndex(k) { var i = KINDS.indexOf(k); return i < 0 ? 0 : i; }
   function slug(s) { return 'sec-' + Array.from(s).map(function (c) { return c.charCodeAt(0).toString(36); }).join('').slice(0, 40); }
-
-  function perspectiveIndex(name) { for (var i = 0; i < PERSPECTIVES.length; i++) if (PERSPECTIVES[i] === name) return i; return 0; }
-
-  function visible(c) {
-    if (state.kinds.size && !state.kinds.has(c.t)) return false;
-    if (state.na && c.n !== state.na) return false;
-    if (state.perspectives.size) {
-      var isMatched = false;
-      state.perspectives.forEach(function (p) { if (p === NO_PERSPECTIVE ? c.g.length === 0 : c.g.indexOf(p) >= 0) isMatched = true; });
-      if (!isMatched) return false;
-    }
-    return true;
-  }
 
   function groupBy(list, key) {
     var map = new Map();
     list.forEach(function (c) { var k = key(c); if (!map.has(k)) map.set(k, []); map.get(k).push(c); });
     return map;
-  }
-
-  function tagsHtml(c) {
-    var na = c.n === '異常系' ? '<span class="chip chip-err">異常系</span>' : c.n === '正常系' ? '<span class="chip chip-ok">正常系</span>' : '';
-    var kind = c.t ? '<span class="chip chip-outline" style="--c:var(--k' + kindIndex(c.t) + ')">' + esc(c.t) + '</span>' : '';
-    var environments = (c.e || []).map(function (e) { return '<span class="inline-flex items-center border border-line bg-surface px-2 py-0.5 text-[0.6875rem] font-medium text-muted whitespace-nowrap">' + esc(e) + '</span>'; }).join('');
-    return na + kind + environments + c.g.map(perspectiveChipHtml).join('');
-  }
-
-  function perspectiveChipHtml(name) {
-    return '<span class="chip chip-outline" style="--c:var(--t' + perspectiveIndex(name) + ')">' + esc(name) + '</span>';
   }
 
   function cellText(text) {
@@ -151,39 +106,25 @@
     return '<ol class="list-decimal space-y-1 pl-6 ' + markerSize + '">' + operations.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>';
   }
 
-  function rowsOfStep(st) { return st.E ? st.E.length : 1; }
-
-  function isBlockCase(c) { return c.steps.length > 1 || c.steps.some(function (st) { return st.E; }); }
-
-  function rowsOf(c) { return c.steps.reduce(function (n, st) { return n + rowsOfStep(st); }, 0); }
+  function isBlockCase(c) { return c.steps.length > 1; }
 
   function givenSpan(rows, start) {
     var n = 0, i = start;
-    while (i < rows.length && gOf(rows[i]) === gOf(rows[start])) { n += rowsOf(rows[i]); i++; }
+    while (i < rows.length && gOf(rows[i]) === gOf(rows[start])) { n += rows[i].steps.length; i++; }
     return n;
   }
 
-  function environmentThenHtml(environment, text) {
-    return '<span class="mr-2 inline-flex items-center border border-line bg-surface px-1.5 py-0.5 align-middle text-[0.6875rem] font-medium text-muted whitespace-nowrap">' + esc(environment) + '</span>' + cellText(text);
-  }
-
   function stepRowsHtml(c, newG, span, cell) {
-    var total = rowsOf(c), numbered = c.steps.length > 1, html = '';
+    var numbered = c.steps.length > 1, html = '';
     c.steps.forEach(function (st, i) {
-      var rows = rowsOfStep(st);
       var whenCell = numbered
         ? '<div class="flex items-start gap-2.5"><span class="mt-px inline-flex h-6 min-w-6 flex-none items-center justify-center bg-accent-soft px-1.5 text-base font-bold text-accent">' + (i + 1) + '</span><div class="min-w-0 flex-1">' + whenHtml(st.W, true) + '</div></div>'
         : whenHtml(st.W, false);
-      for (var r = 0; r < rows; r++) {
-        var isFirstRow = i === 0 && r === 0;
-        var border = r > 0 ? 'border-t border-dashed' : isFirstRow ? (newG ? 'border-t-2' : 'border-t') : 'border-t border-dashed';
-        html += '<tr class="' + border + ' border-strong">';
-        if (isFirstRow && newG) html += '<td rowspan="' + span + '" class="' + cell.replace('border-l border-strong', '') + ' font-medium">' + cellText(st.G) + '</td>';
-        if (r === 0) html += '<td' + (rows > 1 ? ' rowspan="' + rows + '"' : '') + ' class="' + cell + '">' + whenCell + '</td>';
-        html += '<td class="' + cell + ' font-medium">' + (st.E ? environmentThenHtml(st.E[r][0], st.E[r][1]) : cellText(st.T)) + '</td>';
-        if (isFirstRow) html += '<td rowspan="' + total + '" class="' + cell + '"><div class="flex flex-wrap gap-1.5">' + tagsHtml(c) + '</div></td>';
-        html += '</tr>';
-      }
+      var border = i === 0 ? (newG ? 'border-t-2' : 'border-t') : 'border-t border-dashed';
+      html += '<tr class="' + border + ' border-strong">';
+      if (i === 0 && newG) html += '<td rowspan="' + span + '" class="' + cell.replace('border-l border-strong', '') + ' font-medium">' + cellText(st.G) + '</td>';
+      html += '<td class="' + cell + '">' + whenCell + '</td>';
+      html += '<td class="' + cell + ' font-medium">' + cellText(st.T) + '</td></tr>';
     });
     return html;
   }
@@ -192,7 +133,7 @@
     var rows = orderByShared(rawList);
     var th = 'px-3 py-2 text-left text-xs font-bold tracking-wider text-faint';
     var html = '<div class="overflow-x-auto"><table class="w-full min-w-[44rem] border-collapse text-[0.9375rem] leading-relaxed">' +
-      '<thead><tr class="border-b-2 border-strong"><th class="' + th + ' w-[27%]">Given</th><th class="' + th + ' w-[27%]">When</th><th class="' + th + '">Then</th><th class="' + th + ' w-[9.5rem]">タグ</th></tr></thead><tbody>';
+      '<thead><tr class="border-b-2 border-strong"><th class="' + th + ' w-[27%]">Given</th><th class="' + th + ' w-[27%]">When</th><th class="' + th + '">Then</th></tr></thead><tbody>';
     rows.forEach(function (c, i) {
       var prev = rows[i - 1];
       var cell = 'px-3 py-2.5 align-top border-l border-strong';
@@ -207,57 +148,46 @@
       if (newW) {
         html += '<td rowspan="' + runLength(rows, i, canShareWhenCell) + '" class="' + cell + '">' + whenHtml(st.W, false) + '</td>';
       }
-      html += '<td class="' + cell + ' font-medium">' + cellText(st.T) + '</td>' +
-        '<td class="' + cell + '"><div class="flex flex-wrap gap-1.5">' + tagsHtml(c) + '</div></td></tr>';
+      html += '<td class="' + cell + ' font-medium">' + cellText(st.T) + '</td></tr>';
     });
     return html + '</tbody></table></div>';
   }
 
   function render() {
-    var list = CASES.filter(visible);
-    var total = CASES.length;
-    document.getElementById('summary').textContent = total + ' ケース';
+    document.getElementById('summary').textContent = CASES.length + ' ケース';
     document.getElementById('title').textContent = DATA.title;
     document.getElementById('disclaimer').textContent = DATA.disclaimer;
     if (DATA.commit) { document.getElementById('commit').hidden = false; document.getElementById('commit-sha').textContent = DATA.commit; }
 
-    var byRegion = groupBy(list, function (c) { return c.k; });
+    var majors = groupBy(CASES, function (c) { return c.d; });
     var toc = '', content = '';
-    REGIONS.forEach(function (region) {
-      var inRegion = byRegion.get(region);
-      if (!inRegion) return;
-      var majors = groupBy(inRegion, function (c) { return c.d; });
-      toc += '<div><p class="mb-1 px-2 text-[0.6875rem] font-bold tracking-widest text-faint">' + esc(region) + '</p><ul class="flex flex-col">';
-      majors.forEach(function (mcases, major) {
-        var id = slug(region + major);
-        toc += '<li><a href="#' + id + '" data-section-id="' + id + '" class="toc-link flex items-center justify-between gap-2 border-l-[3px] border-transparent px-2 py-1 text-muted hover:bg-sunken hover:text-fg aria-[current=location]:border-accent aria-[current=location]:bg-accent-soft aria-[current=location]:font-bold aria-[current=location]:text-fg"><span class="min-w-0">' + esc(major) + '</span><span class="tabular text-xs text-faint">' + mcases.length + '</span></a></li>';
-        var minors = Array.from(groupBy(mcases, function (c) { return c.m || ''; }).entries());
-        var sec = '<section id="' + id + '" class="scroll-mt-40"><div class="mb-3 flex items-baseline gap-3 border-b border-line pb-2">' +
-          '<span class="text-xs font-medium text-faint">' + esc(region) + '</span><h2 class="text-xl font-bold">' + esc(major) + '</h2>' +
-          '<div class="ml-auto flex gap-1.5 self-center"><button type="button" data-section-action="expand" class="border border-line px-2.5 py-1.5 text-xs text-muted hover:bg-sunken">すべて開く</button>' +
-          '<button type="button" data-section-action="collapse" class="border border-line px-2.5 py-1.5 text-xs text-muted hover:bg-sunken">すべて閉じる</button></div></div><div class="flex flex-col gap-2">';
-        minors.forEach(function (entry) {
-          var minor = entry[0], ml = entry[1];
-          var smalls = groupBy(ml, function (c) { return c.s; });
-          sec += '<div class="flex flex-col gap-2">';
-          smalls.forEach(function (sl, small) {
-            var open = state.openAll === null ? true : state.openAll;
-            sec += '<details ' + (open ? 'open' : '') + ' class="overflow-hidden border border-strong bg-surface"><summary class="flex items-center gap-2 px-3 py-2.5">' +
-              '<svg class="chev h-3.5 w-3.5 flex-none text-faint" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>' +
-              '<span class="min-w-0 flex-1 font-medium leading-snug">' + esc(small) + (region === 'シナリオ' ? '<span class="font-normal text-muted">（' + esc(minor) + '）</span>' : '') + '</span></summary>' +
-              '<div class="border-t border-strong">' + smallBodyHtml(sl) + '</div></details>';
-          });
-          sec += '</div>';
+    majors.forEach(function (mcases, major) {
+      var id = slug(major);
+      toc += '<li><a href="#' + id + '" data-section-id="' + id + '" class="toc-link flex items-center justify-between gap-2 border-l-[3px] border-transparent px-2 py-1 text-muted hover:bg-sunken hover:text-fg aria-[current=location]:border-accent aria-[current=location]:bg-accent-soft aria-[current=location]:font-bold aria-[current=location]:text-fg"><span class="min-w-0">' + esc(major) + '</span><span class="tabular text-xs text-faint">' + mcases.length + '</span></a></li>';
+      var minors = Array.from(groupBy(mcases, function (c) { return c.m || ''; }).entries());
+      var sec = '<section id="' + id + '" class="scroll-mt-40"><div class="mb-3 flex items-baseline gap-3 border-b border-line pb-2">' +
+        '<h2 class="text-xl font-bold">' + esc(major) + '</h2>' +
+        '<div class="ml-auto flex gap-1.5 self-center"><button type="button" data-section-action="expand" class="border border-line px-2.5 py-1.5 text-xs text-muted hover:bg-sunken">すべて開く</button>' +
+        '<button type="button" data-section-action="collapse" class="border border-line px-2.5 py-1.5 text-xs text-muted hover:bg-sunken">すべて閉じる</button></div></div><div class="flex flex-col gap-2">';
+      minors.forEach(function (entry) {
+        var minor = entry[0], ml = entry[1];
+        var smalls = groupBy(ml, function (c) { return c.s; });
+        sec += '<div class="flex flex-col gap-2">';
+        smalls.forEach(function (sl, small) {
+          sec += '<details open class="overflow-hidden border border-strong bg-surface"><summary class="flex items-center gap-2 px-3 py-2.5">' +
+            '<svg class="chev h-3.5 w-3.5 flex-none text-faint" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>' +
+            '<span class="min-w-0 flex-1 font-medium leading-snug">' + esc(small) + '</span></summary>' +
+            '<div class="border-t border-strong">' + smallBodyHtml(sl) + '</div></details>';
         });
-        sec += '</div></section>';
-        content += sec;
+        sec += '</div>';
       });
-      toc += '</ul></div>';
+      sec += '</div></section>';
+      content += sec;
     });
-    if (!list.length) content = '<p class="border border-dashed border-line p-8 text-center text-muted">条件に合うケースがありません。フィルターを外してください。</p>';
+    if (toc) toc = '<ul class="flex flex-col">' + toc + '</ul>';
+    if (!CASES.length) content = '<p class="border border-dashed border-line p-8 text-center text-muted">ケースがありません。</p>';
     document.getElementById('toc').innerHTML = toc;
     document.getElementById('content').innerHTML = content;
-    state.openAll = null;
     updateTocCurrentLocation();
   }
 
@@ -302,65 +232,21 @@
     requestAnimationFrame(function () { isTocCurrentLocationUpdateQueued = false; updateTocCurrentLocation(); });
   }
 
-  function countPerspectives() {
-    var counts = {};
-    CASES.forEach(function (c) { c.g.forEach(function (p) { counts[p] = (counts[p] || 0) + 1; }); });
-    return counts;
+  function setAllOpen(root, isOpen) {
+    root.querySelectorAll('details').forEach(function (d) { d.open = isOpen; });
   }
 
-  function filterButtonHtml(attribute, value, colorVar, count) {
-    return '<button type="button" ' + attribute + '="' + esc(value) + '"' + (colorVar ? ' style="--c:var(' + colorVar + ')"' : '') + ' aria-pressed="false" class="filter-btn">' +
-      esc(value) + '<span class="count">' + count + '</span></button>';
-  }
-
-  function buildFilters() {
-    var counts = {};
-    CASES.forEach(function (c) { counts[c.t] = (counts[c.t] || 0) + 1; });
-    var kf = document.getElementById('kind-filter');
-    kf.innerHTML = KINDS.filter(function (k) { return counts[k]; }).map(function (k) {
-      return filterButtonHtml('data-kind', k, '--k' + kindIndex(k), counts[k]);
-    }).join('');
-    kf.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      var k = b.getAttribute('data-kind');
-      if (state.kinds.has(k)) state.kinds.delete(k); else state.kinds.add(k);
-      b.setAttribute('aria-pressed', state.kinds.has(k) ? 'true' : 'false');
-      render();
-    });
-    var perspectiveCounts = countPerspectives();
-    var untagged = CASES.filter(function (c) { return c.g.length === 0; }).length;
-    var pf = document.getElementById('perspective-filter');
-    pf.innerHTML = PERSPECTIVES.map(function (p, i) {
-      return filterButtonHtml('data-perspective', p, '--t' + i, perspectiveCounts[p] || 0);
-    }).join('') + filterButtonHtml('data-perspective', NO_PERSPECTIVE, '', untagged);
-    pf.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      var p = b.getAttribute('data-perspective');
-      if (state.perspectives.has(p)) state.perspectives.delete(p); else state.perspectives.add(p);
-      b.setAttribute('aria-pressed', state.perspectives.has(p) ? 'true' : 'false');
-      render();
-    });
-    var nf = document.getElementById('na-filter');
-    var opts = [['', 'すべて'], ['正常系', '正常系'], ['異常系', '異常系']];
-    nf.innerHTML = opts.map(function (o) {
-      return '<button type="button" data-na="' + o[0] + '" aria-pressed="' + (o[0] === '' ? 'true' : 'false') + '" class="na-btn px-3 py-1.5 text-muted hover:bg-sunken aria-pressed:bg-accent-soft aria-pressed:font-medium aria-pressed:text-fg">' + o[1] + '</button>';
-    }).join('');
-    nf.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      state.na = b.getAttribute('data-na');
-      nf.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-      render();
-    });
-    document.getElementById('content').addEventListener('click', function (e) {
+  function addButtonHandlers() {
+    var content = document.getElementById('content');
+    content.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-section-action]'); if (!b) return;
-      var isExpand = b.getAttribute('data-section-action') === 'expand';
-      b.closest('section').querySelectorAll('details').forEach(function (d) { d.open = isExpand; });
+      setAllOpen(b.closest('section'), b.getAttribute('data-section-action') === 'expand');
     });
-    document.getElementById('expand').addEventListener('click', function () { state.openAll = true; render(); });
-    document.getElementById('collapse').addEventListener('click', function () { state.openAll = false; render(); });
+    document.getElementById('expand').addEventListener('click', function () { setAllOpen(content, true); updateTocCurrentLocation(); });
+    document.getElementById('collapse').addEventListener('click', function () { setAllOpen(content, false); updateTocCurrentLocation(); });
   }
 
-  buildFilters();
+  addButtonHandlers();
   render();
   window.addEventListener('scroll', queueTocCurrentLocationUpdate, { passive: true });
 })();

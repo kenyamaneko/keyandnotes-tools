@@ -12,5 +12,6 @@
 
 | コマンド | 内容 |
 |---|---|
+| `make test-without-infrastructure` | 依存パッケージと Chromium のインストール、CSS の生成をしてから、テストを実行する |
 | `python -m pytest` | スクリプトのテストを実行する |
 | `ruff check .` | Python のコードを静的に検査する |

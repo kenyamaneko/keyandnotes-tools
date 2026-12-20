@@ -1,7 +1,7 @@
 """テスト結果から、テストケースカタログ (HTML) を生成する。
 
-設定ファイル (JSON) に書いた言語ごとのテスト結果を読み、機能名と項目 (種別・正常異常・観点・環境・
-Given・When・Then) を取り出して、小機能ごとの表にして標準出力へ書き出す。
+設定ファイル (JSON) に書いた言語ごとのテスト結果を読み、機能名と項目 (Given・When・Then) を
+取り出して、小機能ごとの表にして標準出力へ書き出す。
 項目が足りないケースと、機能の一覧にない大機能・中機能は、原因を示すメッセージでエラーにする。
 """
 
@@ -16,46 +16,19 @@ from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
-REGIONS = ("本体", "共通", "運用", "外部連携", "シナリオ")
-REGION_WITHOUT_MINOR = "運用"
-KINDS = (
-    "単体テスト",
-    "部品間結合テスト",
-    "インフラ結合テスト",
-    "サービス間結合テスト",
-    "E2Eテスト",
-    "シナリオテスト",
-)
-SCENARIO_KIND = "シナリオテスト"
-ENVIRONMENTS = ("ローカル", "dev環境")
-NORMAL_OR_ABNORMALS = ("正常系", "異常系")
-MIN_ENVIRONMENT_THEN_COUNT = 2
-PERSPECTIVE_NAMES = (
-    "境界値",
-    "同値分割",
-    "エッジケース",
-    "件数・有無",
-    "外部依存の失敗",
-    "回復確認",
-)
-PERSPECTIVE_BOUNDARY = "境界値"
-PERSPECTIVE_EQUIVALENCE = "同値分割"
+FIXED_MAJORS = ("シナリオテスト", "復旧テスト", "保護テスト")
 LANGUAGES = ("TypeScript", "Python", "C#", "Kotlin", "Go", "Dart")
 
-KEY_KIND = "種別"
-KEY_NORMAL_OR_ABNORMAL = "正常異常"
-KEY_PERSPECTIVE = "観点"
-KEY_ENVIRONMENT = "環境"
 KEY_GIVEN = "Given"
 KEY_WHEN = "When"
 KEY_THEN = "Then"
-THEN_ENVIRONMENT_PREFIX = "Then:"
+STEP_KEYS = (KEY_GIVEN, KEY_WHEN, KEY_THEN)
 SKIPPED_THEN_NOTE = "（スキップ中のため未検証）"
 JUNIT_SKIPPED_TAG = "skipped"
 GO_SKIP_ACTION = "skip"
 
-FEATURE_NAME_PATTERN = re.compile(r"\[([^:\]]+):([^:\]]+)(?::([^\]]+))?\](.+)")
-FEATURE_NAME_FORM = "[区分:大機能(:中機能)]小機能"
+FEATURE_NAME_PATTERN = re.compile(r"\[([^:\]]+)(?::([^:\]]+))?\](.+)")
+FEATURE_NAME_FORM = "[大機能(:中機能)]小機能"
 MAJOR_FEATURES = "大機能"
 MINOR_FEATURES = "中機能"
 
@@ -64,10 +37,10 @@ TYPESCRIPT_SEPARATOR_PATTERN = re.compile(r" > | › ")
 
 PYTHON_CLASS_PREFIX = "Test"
 PYTHON_CLASS_PART_SEPARATOR = "__"
-PYTHON_CLASS_FORM = "区分・大機能・(中機能・)小機能"
+PYTHON_CLASS_FORM = "大機能・(中機能・)小機能"
 
-CSHARP_FEATURE_NAME_TRAIT = "区分・大機能・中機能・小機能"
-CSHARP_STEP_KEY_PATTERN = re.compile(r"(Given|When|Then)(\d*)(:.+)?")
+CSHARP_FEATURE_NAME_TRAIT = "大機能・中機能・小機能"
+CSHARP_STEP_KEY_PATTERN = re.compile(r"(Given|When|Then)(\d*)")
 CSHARP_STEP_KEY_ORDER = {KEY_GIVEN: 0, KEY_WHEN: 1, KEY_THEN: 2}
 UNNUMBERED_STEP = 0
 
@@ -138,7 +111,7 @@ class CatalogConfig:
         title: カタログのページタイトル。
         css: ページに埋め込む、Tailwind が生成した CSS のパス。
         results: テスト結果。
-        features: 区分ごとの、大機能の並びと中機能の並び。カタログはこの順に並ぶ。
+        features: 大機能の並びと中機能の並び。カタログはこの順に並ぶ。
         commit: 生成元 commit の SHA。None ならカタログに表示しない。
     """
 
@@ -158,16 +131,13 @@ def add_location_to_errors(where: str) -> Iterator[None]:
         raise CatalogError(f"{where}: {error}") from error
 
 
-def check_listed(
-    name: str, value: str | None, allowed: Sequence[str], *, by_name: bool = False
-) -> None:
+def check_listed(name: str, value: str, allowed: Sequence[str]) -> None:
     """値が選べる値の一覧にあることを確かめる。
 
     Args:
         name: 項目の名前。
-        value: 確かめる値。None は項目が付いていないことを表す。
+        value: 確かめる値。
         allowed: 選べる値。
-        by_name: True なら、メッセージで選べる値の一覧ではなく項目の名前を使う。
 
     Raises:
         CatalogError: 値が選べる値にないとき。
@@ -175,11 +145,8 @@ def check_listed(
     if value in allowed:
         return
     choices = "・".join(allowed)
-    scope = name if by_name else choices
-    particle = " " if scope[-1].isascii() else ""
-    hint = f" (選べる値: {choices})" if by_name else ""
-    subject = f"{name}が付いていないため、" if value is None else f"{name}「{value}」が"
-    raise CatalogError(f"{subject}{scope}{particle}のいずれでもない{hint}")
+    particle = " " if choices[-1].isascii() else ""
+    raise CatalogError(f"{name}「{value}」が{choices}{particle}のいずれでもない")
 
 
 def read_single_value(properties: Sequence[tuple[str, str]], key: str) -> str | None:
@@ -191,10 +158,10 @@ def read_single_value(properties: Sequence[tuple[str, str]], key: str) -> str | 
 
 
 def parse_feature_name(feature_name: str) -> dict:
-    """`[区分:大機能(:中機能)]小機能` を分解する。
+    """`[大機能(:中機能)]小機能` を分解する。
 
     Returns:
-        region・major・minor・feature を持つ辞書。中機能が無ければ minor は None。
+        major・minor・feature を持つ辞書。中機能が無ければ minor は None。
 
     Raises:
         CatalogError: 形に合わないとき。
@@ -202,88 +169,53 @@ def parse_feature_name(feature_name: str) -> dict:
     match = FEATURE_NAME_PATTERN.fullmatch(feature_name)
     if match is None:
         raise CatalogError(f"機能名が {FEATURE_NAME_FORM} の形ではない")
-    region, major, minor, feature = match.groups()
-    return {"region": region, "major": major, "minor": minor, "feature": feature}
+    major, minor, feature = match.groups()
+    return {"major": major, "minor": minor, "feature": feature}
 
 
 def validate_feature(feature: dict, feature_list: dict) -> None:
-    """区分・大機能・中機能が設定ファイルの機能の一覧にあることを確かめる。
+    """大機能・中機能が、設定ファイルの機能の一覧か固定の大機能にあることを確かめる。
 
     Args:
         feature: parse_feature_name の戻り値。
         feature_list: 設定ファイルの機能の一覧。
 
     Raises:
-        CatalogError: 一覧にない組のとき、または運用に中機能が付いているとき。
+        CatalogError: 一覧にない組のとき、または固定の大機能に中機能が付いているとき。
     """
-    region, major, minor = feature["region"], feature["major"], feature["minor"]
-    check_listed("区分", region, REGIONS)
-    if region not in feature_list:
-        raise CatalogError(f"設定ファイルの機能の一覧に区分「{region}」がない")
-    if major not in feature_list[region][MAJOR_FEATURES]:
-        raise CatalogError(
-            f"設定ファイルの機能の一覧の区分「{region}」に、大機能「{major}」がない"
-        )
-    if minor is None:
+    major, minor = feature["major"], feature["minor"]
+    if major in FIXED_MAJORS:
+        if minor is not None:
+            raise CatalogError(f"大機能「{major}」には中機能を付けられない")
         return
-    if region == REGION_WITHOUT_MINOR:
-        raise CatalogError(f"区分「{region}」には中機能を付けられない")
-    if minor not in feature_list[region][MINOR_FEATURES]:
-        raise CatalogError(
-            f"設定ファイルの機能の一覧の区分「{region}」に、中機能「{minor}」がない"
-        )
-
-
-def is_then_key(key: str) -> bool:
-    """キーが Then か、環境ごとの Then かを返す。"""
-    return key == KEY_THEN or key.startswith(THEN_ENVIRONMENT_PREFIX)
-
-
-def is_step_key(key: str) -> bool:
-    """キーがステップを組み立てる項目 (Given・When・Then・環境ごとの Then) かを返す。"""
-    return key in (KEY_GIVEN, KEY_WHEN) or is_then_key(key)
+    if major not in feature_list[MAJOR_FEATURES]:
+        raise CatalogError(f"設定ファイルの機能の一覧に、大機能「{major}」がない")
+    if minor is not None and minor not in feature_list[MINOR_FEATURES]:
+        raise CatalogError(f"設定ファイルの機能の一覧に、中機能「{minor}」がない")
 
 
 def build_step(group: Sequence[tuple[str, str]]) -> dict:
     """Given (任意)・When (1 つ以上)・Then の並びを、ステップにする。
 
     Returns:
-        given・whens・then・environment_thens を持つ辞書。given は無ければ None。
-        環境ごとの Then を持つステップでは、then が None で、environment_thens に
-        (環境, 結果) を載せた順に並べる。
+        given・whens・then を持つ辞書。given は無ければ None。
 
     Raises:
-        CatalogError: Then が無いとき、When が無いとき、または Then の付き方が不正なとき。
+        CatalogError: Then が無いとき、When が無いとき、または Then が 2 つあるとき。
     """
     givens = [value for key, value in group if key == KEY_GIVEN]
     whens = [value for key, value in group if key == KEY_WHEN]
     thens = [value for key, value in group if key == KEY_THEN]
-    environment_thens = [
-        (key.removeprefix(THEN_ENVIRONMENT_PREFIX), value)
-        for key, value in group
-        if key.startswith(THEN_ENVIRONMENT_PREFIX)
-    ]
-    if not thens and not environment_thens:
+    if not thens:
         raise CatalogError("Then の無いステップがある")
-    for environment, _ in environment_thens:
-        check_listed("環境", environment, ENVIRONMENTS)
     if not whens:
         raise CatalogError("When の無い Then がある")
-    if thens and environment_thens:
-        raise CatalogError("同じステップに Then と環境ごとの Then が混ざっている")
     if len(thens) > 1:
         raise CatalogError("同じステップに Then が 2 つある")
-    environments = [environment for environment, _ in environment_thens]
-    for environment in environments:
-        if environments.count(environment) > 1:
-            raise CatalogError(
-                f"同じステップに環境「{environment}」の Then が 2 つある"
-            )
     return {
         "given": givens[0] if givens else None,
         "whens": whens,
-        "then": thens[0] if thens else None,
-        "environment_thens": environment_thens,
+        "then": thens[0],
     }
 
 
@@ -293,7 +225,7 @@ def read_steps(properties: Sequence[tuple[str, str]]) -> list[dict]:
     Given か、Then の後に続く When から、新しいステップが始まる。
 
     Args:
-        properties: 載った順の (キー, 値)。Given・When・Then・`Then:環境` のキーだけを渡す。
+        properties: 載った順の (キー, 値)。Given・When・Then のキーだけを渡す。
 
     Returns:
         ステップの並び。build_step の戻り値を参照。
@@ -303,7 +235,7 @@ def read_steps(properties: Sequence[tuple[str, str]]) -> list[dict]:
     """
     groups: list[list[tuple[str, str]]] = []
     for key, value in properties:
-        has_then = bool(groups) and any(is_then_key(k) for k, _ in groups[-1])
+        has_then = bool(groups) and any(k == KEY_THEN for k, _ in groups[-1])
         if key == KEY_GIVEN and groups and not has_then:
             raise CatalogError("Then の前に Given が続いている")
         if not groups or key == KEY_GIVEN or (key == KEY_WHEN and has_then):
@@ -314,97 +246,26 @@ def read_steps(properties: Sequence[tuple[str, str]]) -> list[dict]:
     return [build_step(group) for group in groups]
 
 
-def validate_perspectives(perspectives: Sequence[str]) -> None:
-    """観点が一覧にあり、重複せず、同時に付けられない組でないことを確かめる。"""
-    for perspective in perspectives:
-        check_listed("観点", perspective, PERSPECTIVE_NAMES, by_name=True)
-    if len(set(perspectives)) != len(perspectives):
-        raise CatalogError("観点が重複している")
-    if PERSPECTIVE_BOUNDARY in perspectives and PERSPECTIVE_EQUIVALENCE in perspectives:
-        raise CatalogError(
-            f"{PERSPECTIVE_BOUNDARY}と{PERSPECTIVE_EQUIVALENCE}は同時に付けられない"
-        )
-
-
-def validate_environments(
-    kind: str, environments: Sequence[str], steps: Sequence[dict]
-) -> list[dict]:
-    """実行する環境と環境ごとの Then を確かめ、環境ごとの Then を一覧の順にそろえる。
-
-    Returns:
-        環境ごとの Then を ENVIRONMENTS の順にそろえたステップ。
-
-    Raises:
-        CatalogError: 環境がシナリオテスト以外にあるとき、シナリオテストに無いとき、
-            重複しているとき、または環境ごとの Then と食い違うとき。
-    """
-    for environment in environments:
-        check_listed("環境", environment, ENVIRONMENTS)
-    if len(set(environments)) != len(environments):
-        raise CatalogError("環境が重複している")
-    has_environment_thens = any(step["environment_thens"] for step in steps)
-    if kind != SCENARIO_KIND:
-        if environments:
-            raise CatalogError(f"環境は{SCENARIO_KIND}だけが持つ")
-        if has_environment_thens:
-            raise CatalogError(f"環境ごとの Then は{SCENARIO_KIND}だけに書ける")
-        return list(steps)
-    if not environments:
-        raise CatalogError(f"{SCENARIO_KIND}には環境が必要")
-    return [sort_environment_thens(step, environments) for step in steps]
-
-
-def sort_environment_thens(step: dict, environments: Sequence[str]) -> dict:
-    """環境ごとの Then を確かめ、環境の一覧の順に並べたステップを返す。"""
-    environment_thens = step["environment_thens"]
-    if not environment_thens:
-        return step
-    if {environment for environment, _ in environment_thens} != set(environments):
-        raise CatalogError("環境ごとの Then の環境が、ケースの環境と一致しない")
-    if len(environment_thens) < MIN_ENVIRONMENT_THEN_COUNT:
-        raise CatalogError("環境ごとの Then は 2 つ以上の環境で書く")
-    if len({text for _, text in environment_thens}) < len(environment_thens):
-        raise CatalogError("環境ごとの Then が同じ内容のため、Then を 1 つにする")
-    ordered = sorted(environment_thens, key=lambda pair: ENVIRONMENTS.index(pair[0]))
-    return {**step, "environment_thens": ordered}
-
-
 def read_case(
     feature_name: str, properties: Sequence[tuple[str, str]], feature_list: dict
 ) -> dict:
     """機能名と項目の並びを、機能の一覧に照らしてケースにする。
 
     Args:
-        feature_name: `[区分:大機能(:中機能)]小機能`。
+        feature_name: `[大機能(:中機能)]小機能`。
         properties: 載った順の (キー, 値)。Given・When・Then 以外のキーも含められる。
         feature_list: 設定ファイルの機能の一覧。
 
     Returns:
-        region・major・minor・feature・kind・normal_or_abnormal・perspectives・
-        environments・steps を持つ辞書。中機能が無ければ minor は None。
+        major・minor・feature・steps を持つ辞書。中機能が無ければ minor は None。
 
     Raises:
         CatalogError: 機能の一覧にない機能のとき、または項目が足りない・不正なとき。
     """
     feature = parse_feature_name(feature_name)
     validate_feature(feature, feature_list)
-    kind = read_single_value(properties, KEY_KIND)
-    check_listed(KEY_KIND, kind, KINDS, by_name=True)
-    normal_or_abnormal = read_single_value(properties, KEY_NORMAL_OR_ABNORMAL)
-    check_listed(KEY_NORMAL_OR_ABNORMAL, normal_or_abnormal, NORMAL_OR_ABNORMALS)
-    perspectives = [value for key, value in properties if key == KEY_PERSPECTIVE]
-    validate_perspectives(perspectives)
-    tagged_environments = [value for key, value in properties if key == KEY_ENVIRONMENT]
-    steps = read_steps([item for item in properties if is_step_key(item[0])])
-    steps = validate_environments(kind, tagged_environments, steps)
-    return {
-        **feature,
-        "kind": kind,
-        "normal_or_abnormal": normal_or_abnormal,
-        "perspectives": perspectives,
-        "environments": [e for e in ENVIRONMENTS if e in tagged_environments],
-        "steps": steps,
-    }
+    steps = read_steps([item for item in properties if item[0] in STEP_KEYS])
+    return {**feature, "steps": steps}
 
 
 def parse_xml(path: Path) -> ET.Element:
@@ -473,7 +334,7 @@ def read_python_feature_name(class_name: str) -> str:
     """pytest の classname 属性から、最も外側のテストクラスが表す機能名を取り出す。
 
     Raises:
-        CatalogError: Test で始まるクラスが無いとき、または区分・大機能・(中機能・)小機能の形でないとき。
+        CatalogError: Test で始まるクラスが無いとき、または大機能・(中機能・)小機能の形でないとき。
     """
     outer_class = next(
         (
@@ -492,10 +353,10 @@ def read_python_feature_name(class_name: str) -> str:
         )
     ]
     match parts:
-        case [region, major, feature]:
-            return f"[{region}:{major}]{feature}"
-        case [region, major, minor, feature]:
-            return f"[{region}:{major}:{minor}]{feature}"
+        case [major, feature]:
+            return f"[{major}]{feature}"
+        case [major, minor, feature]:
+            return f"[{major}:{minor}]{feature}"
         case _:
             raise CatalogError(f"クラス名が{PYTHON_CLASS_FORM}の形ではない")
 
@@ -540,12 +401,12 @@ def normalize_csharp_properties(
         if match is None:
             others.append((key, value))
             continue
-        name, number, environment = match.groups()
+        name, number = match.groups()
         steps.append(
             (
                 int(number) if number else UNNUMBERED_STEP,
                 CSHARP_STEP_KEY_ORDER[name],
-                f"{name}{environment or ''}",
+                name,
                 value,
                 bool(number),
             )
@@ -559,7 +420,7 @@ def normalize_csharp_properties(
 def list_csharp_tests(path: Path) -> list[RawTest]:
     """C# の JUnit XML から、testcase ごとの RawTest を取り出す。
 
-    機能名は Trait「区分・大機能・中機能・小機能」の値で、RawTest の source になる。
+    機能名は Trait「大機能・中機能・小機能」の値で、RawTest の source になる。
     """
     tests = []
     for testcase in parse_xml(path).iter("testcase"):
@@ -763,17 +624,19 @@ def read_test_result(entry: object) -> TestResult:
 
 
 def validate_feature_list(feature_list: object) -> None:
-    """設定ファイルの features が、区分ごとに大機能と中機能の並びを持つことを確かめる。"""
-    if not isinstance(feature_list, dict):
-        raise CatalogError(
-            "「features」は区分ごとの大機能と中機能を持つオブジェクトで書く"
-        )
-    for region, entry in feature_list.items():
-        for key in (MAJOR_FEATURES, MINOR_FEATURES):
-            if not isinstance(entry, dict) or not isinstance(entry.get(key), list):
-                raise CatalogError(
-                    f"「features」の区分「{region}」に、{key}の配列がない"
-                )
+    """設定ファイルの features が、大機能と中機能の並びを持つことを確かめる。
+
+    Raises:
+        CatalogError: 並びが無いとき、または固定の大機能が書かれているとき。
+    """
+    for key in (MAJOR_FEATURES, MINOR_FEATURES):
+        if not isinstance(feature_list, dict) or not isinstance(
+            feature_list.get(key), list
+        ):
+            raise CatalogError(f"「features」に、{key}の配列がない")
+    for major in FIXED_MAJORS:
+        if major in feature_list[MAJOR_FEATURES]:
+            raise CatalogError(f"「features」の{MAJOR_FEATURES}に「{major}」は書かない")
 
 
 def load_config(path: Path) -> CatalogConfig:
@@ -806,16 +669,8 @@ def load_config(path: Path) -> CatalogConfig:
 
 
 def mark_step_skipped(step: dict) -> dict:
-    """ステップの Then (環境ごとの Then はそれぞれ) の直後に、スキップ中の表示を続けたステップを返す。"""
-    then = step["then"]
-    return {
-        **step,
-        "then": None if then is None else then + SKIPPED_THEN_NOTE,
-        "environment_thens": [
-            (environment, text + SKIPPED_THEN_NOTE)
-            for environment, text in step["environment_thens"]
-        ],
-    }
+    """ステップの Then の直後に、スキップ中の表示を続けたステップを返す。"""
+    return {**step, "then": step["then"] + SKIPPED_THEN_NOTE}
 
 
 def mark_case_skipped(case: dict) -> dict:
@@ -836,32 +691,26 @@ def read_cases(config: CatalogConfig) -> list[dict]:
 
 
 def sort_cases(cases: Sequence[dict], feature_list: dict) -> list[dict]:
-    """区分・大機能・中機能を一覧の順に並べる。同じ組の中は読み込んだ順のまま。
+    """大機能・中機能を一覧の順に並べる。同じ組の中は読み込んだ順のまま。
 
+    固定の大機能は、一覧の大機能の後ろに並ぶ。
     中機能を持たないケースは、同じ大機能の中機能を持つケースより後に並ぶ。
     """
+    majors = [*feature_list[MAJOR_FEATURES], *FIXED_MAJORS]
+    minors = feature_list[MINOR_FEATURES]
 
-    def rank(case: dict) -> tuple[int, int, int]:
-        listed = feature_list[case["region"]]
-        minors = listed[MINOR_FEATURES]
+    def rank(case: dict) -> tuple[int, int]:
         minor_rank = (
             len(minors) if case["minor"] is None else minors.index(case["minor"])
         )
-        return (
-            REGIONS.index(case["region"]),
-            listed[MAJOR_FEATURES].index(case["major"]),
-            minor_rank,
-        )
+        return (majors.index(case["major"]), minor_rank)
 
     return sorted(cases, key=rank)
 
 
 def build_step_payload(step: dict) -> dict:
-    """ステップを画面の描画に渡すデータにする。環境ごとの Then があるときだけ E を持つ。"""
-    payload = {"G": step["given"] or "", "W": step["whens"], "T": step["then"] or ""}
-    if step["environment_thens"]:
-        payload["E"] = [list(pair) for pair in step["environment_thens"]]
-    return payload
+    """ステップを画面の描画に渡すデータにする。"""
+    return {"G": step["given"] or "", "W": step["whens"], "T": step["then"]}
 
 
 def build_payload(cases: Sequence[dict], commit: str | None, title: str) -> dict:
@@ -870,18 +719,11 @@ def build_payload(cases: Sequence[dict], commit: str | None, title: str) -> dict
         "title": title,
         "disclaimer": DISCLAIMER,
         "commit": commit or "",
-        "regions": list(REGIONS),
-        "perspectives": list(PERSPECTIVE_NAMES),
         "cases": [
             {
-                "k": case["region"],
                 "d": case["major"],
                 "m": case["minor"] or "",
                 "s": case["feature"],
-                "t": case["kind"],
-                "n": case["normal_or_abnormal"],
-                "e": case["environments"],
-                "g": case["perspectives"],
                 "steps": [build_step_payload(step) for step in case["steps"]],
             }
             for case in cases
