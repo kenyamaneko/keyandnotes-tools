@@ -61,6 +61,18 @@ class UnknownBumpKindError(Exception):
         )
 
 
+def select_latest_version(tag_names: list[str]) -> VersionNumbers:
+    """タグ名の一覧にあるバージョンタグから、最新バージョンを選定する。"""
+    versions = [
+        tuple(int(digits) for digits in match.groups())
+        for match in map(VERSION_TAG_PATTERN.fullmatch, tag_names)
+        if match
+    ]
+    if not versions:
+        raise NoVersionTagError()
+    return max(versions)
+
+
 def calculate_next_version_tag(tag_names: list[str], bump_kind: str) -> str:
     """タグ名の一覧とバージョンアップの種類から、打つバージョンタグを求める。
 
@@ -69,12 +81,6 @@ def calculate_next_version_tag(tag_names: list[str], bump_kind: str) -> str:
     """
     if bump_kind not in VERSION_BUMPS:
         raise UnknownBumpKindError(bump_kind)
-    versions = [
-        tuple(int(digits) for digits in match.groups())
-        for match in map(VERSION_TAG_PATTERN.fullmatch, tag_names)
-        if match
-    ]
-    if not versions:
-        raise NoVersionTagError()
-    major, minor, patch = VERSION_BUMPS[bump_kind].bump_version(max(versions))
+    latest_version = select_latest_version(tag_names)
+    major, minor, patch = VERSION_BUMPS[bump_kind].bump_version(latest_version)
     return f"v{major}.{minor}.{patch}"
