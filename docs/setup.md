@@ -4,12 +4,19 @@
 
 - Python 3.14
 - Node.js (Tailwind で CSS を生成するときと、ブラウザで画面を確かめるテストを実行するときに必要)
+- 管理者権限 (Linux で、Chromium が使う OS のライブラリをインストールするときに必要)
 
 ## 開発環境
 
 1. `pip install -r requirements-dev.txt`
 2. 「テストケースカタログの CSS」の手順を実行する
 3. `python -m playwright install --with-deps chromium`
+
+## テストの実行
+
+すべてのテストが通ることを確かめる。コマンドが途中で止まったとき、またはテストが失敗したときは、出力のエラーで原因を確認する。
+
+1. リポジトリのルートディレクトリで `make test-without-infrastructure` を実行する。ワークツリーの中の仮想環境 `.venv` に Python の依存パッケージをインストールし、「テストケースカタログの CSS」の手順と、Chromium のインストールをしてから、テストを実行する。成功すると、出力の最後の行に `passed` と表示される。
 
 ## テストケースカタログの CSS
 
