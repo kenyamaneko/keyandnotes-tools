@@ -50,13 +50,11 @@ def working_clone(tmp_path, remote_git_repository, monkeypatch):
     return path
 
 
-class Test本体__バージョンタグ__保存と取得__リモートのタグの取得と打ち込み:
+class Testバージョンタグ__保存と取得__リモートのタグの取得と打ち込み:
     def test_リモートに軽量タグ_v1ドット4ドット2_と注釈付きタグ_v1ドット5ドット0ハイフンrc1_があるとき_リモートのタグ名の一覧を取得すると_タグ名の一覧は_v1ドット4ドット2_と_v1ドット5ドット0ハイフンrc1_の_2_件になる(
-        self, record_case, working_clone
+        self, record_steps, working_clone
     ):
-        record_case(
-            kind="インフラ結合テスト",
-            normal_or_abnormal="正常系",
+        record_steps(
             items=[
                 (
                     "Given",
@@ -75,12 +73,9 @@ class Test本体__バージョンタグ__保存と取得__リモートのタグ�
         assert sorted(tag_names) == ["v1.4.2", "v1.5.0-rc1"]
 
     def test_リモートにタグが_1_つも無いとき_リモートのタグ名の一覧を取得すると_タグ名の一覧は空になる(
-        self, record_case, working_clone
+        self, record_steps, working_clone
     ):
-        record_case(
-            kind="インフラ結合テスト",
-            normal_or_abnormal="正常系",
-            perspectives=["件数・有無"],
+        record_steps(
             items=[
                 ("Given", "リモートにタグが 1 つも無いとき"),
                 ("When", "リモートのタグ名の一覧を取得する"),
@@ -93,11 +88,9 @@ class Test本体__バージョンタグ__保存と取得__リモートのタグ�
         assert tag_names == []
 
     def test_リモートにタグが_1_つも無いとき_バージョンタグ_v1ドット4ドット3_をリモートへ打ち込むと_リモートのタグ名の一覧は_v1ドット4ドット3_だけになる(
-        self, record_case, remote_git_repository, working_clone
+        self, record_steps, remote_git_repository, working_clone
     ):
-        record_case(
-            kind="インフラ結合テスト",
-            normal_or_abnormal="正常系",
+        record_steps(
             items=[
                 ("Given", "リモートにタグが 1 つも無いとき"),
                 ("When", "バージョンタグ `v1.4.3` をリモートへ打ち込む"),
@@ -110,11 +103,9 @@ class Test本体__バージョンタグ__保存と取得__リモートのタグ�
         assert list_remote_tag_names(remote_git_repository) == ["v1.4.3"]
 
     def test_コミットをチェックアウトしているとき_バージョンタグ_v1ドット4ドット3_をリモートへ打ち込むと_リモートの_v1ドット4ドット3_が指すコミットは_チェックアウトしているコミットになる(
-        self, record_case, remote_git_repository, working_clone
+        self, record_steps, remote_git_repository, working_clone
     ):
-        record_case(
-            kind="インフラ結合テスト",
-            normal_or_abnormal="正常系",
+        record_steps(
             items=[
                 ("Given", "コミットをチェックアウトしているとき"),
                 ("When", "バージョンタグ `v1.4.3` をリモートへ打ち込む"),
@@ -135,17 +126,14 @@ class Test本体__バージョンタグ__保存と取得__リモートのタグ�
 
     def test_リモートに接続できないとき_リモートのタグ名の一覧を取得すると_リモートのタグ名の一覧の取得は_リモートに接続できないことを示すエラーで失敗する_リモートに接続でき_リモートにタグが_v1ドット4ドット2_だけあるとき_リモートのタグ名の一覧を取得すると_タグ名の一覧は_v1ドット4ドット2_だけになる(
         self,
-        record_case,
+        record_steps,
         capfd,
         monkeypatch,
         tmp_path,
         remote_git_repository,
         working_clone,
     ):
-        record_case(
-            kind="インフラ結合テスト",
-            normal_or_abnormal="異常系",
-            perspectives=["外部依存の失敗", "回復確認"],
+        record_steps(
             items=[
                 ("Given", "リモートに接続できないとき"),
                 ("When", "リモートのタグ名の一覧を取得する"),

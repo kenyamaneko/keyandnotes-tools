@@ -21,13 +21,11 @@ def execute_version_tag_command(remote, bump_kind):
     return CommandResult(exit_code, output.getvalue(), error_output.getvalue())
 
 
-class Test本体__バージョンタグ__業務ルール__バージョンタグを打つ:
+class Testバージョンタグ__業務ルール__バージョンタグを打つ:
     def test_リモートにバージョンタグが_v1ドット4ドット2_だけあるとき_バージョンタグを打つコマンドを_バージョンアップの種類_patch_を指定して実行すると_バージョンタグを打つコマンドが出力するバージョンタグは_v1ドット4ドット3_になる(
-        self, record_case, remote_tag_repository
+        self, record_steps, remote_tag_repository
     ):
-        record_case(
-            kind="部品間結合テスト",
-            normal_or_abnormal="正常系",
+        record_steps(
             items=[
                 ("Given", "リモートにバージョンタグが `v1.4.2` だけあるとき"),
                 (
@@ -47,11 +45,9 @@ class Test本体__バージョンタグ__業務ルール__バージョンタグ�
         assert result.output == "v1.4.3\n"
 
     def test_リモートにバージョンタグが_v1ドット4ドット2_だけあるとき_バージョンタグを打つコマンドを_バージョンアップの種類_patch_を指定して実行すると_リモートのバージョンタグは_v1ドット4ドット2_と_v1ドット4ドット3_の_2_件になる(
-        self, record_case, remote_tag_repository
+        self, record_steps, remote_tag_repository
     ):
-        record_case(
-            kind="部品間結合テスト",
-            normal_or_abnormal="正常系",
+        record_steps(
             items=[
                 ("Given", "リモートにバージョンタグが `v1.4.2` だけあるとき"),
                 (
@@ -68,12 +64,9 @@ class Test本体__バージョンタグ__業務ルール__バージョンタグ�
         assert remote_tag_repository.list_tag_names() == ["v1.4.2", "v1.4.3"]
 
     def test_リモートにタグが_latest_だけのとき_バージョンタグを打つコマンドを_バージョンアップの種類_patch_を指定して実行すると_バージョンタグを打つコマンドの実行は_バージョンタグが無く_最初のバージョンタグは手で打つ必要があることを示すエラーで失敗する_リモートに最初のバージョンタグ_v1ドット0ドット0_が打たれているとき_バージョンタグを打つコマンドを_バージョンアップの種類_patch_を指定して実行すると_バージョンタグを打つコマンドが出力するバージョンタグは_v1ドット0ドット1_になる(
-        self, record_case, remote_tag_repository
+        self, record_steps, remote_tag_repository
     ):
-        record_case(
-            kind="部品間結合テスト",
-            normal_or_abnormal="異常系",
-            perspectives=["回復確認"],
+        record_steps(
             items=[
                 ("Given", "リモートにタグが `latest` だけのとき"),
                 (
@@ -115,12 +108,9 @@ class Test本体__バージョンタグ__業務ルール__バージョンタグ�
         assert recovered.output == "v1.0.1\n"
 
     def test_リモートにバージョンタグが_v1ドット4ドット2_だけあるとき_バージョンタグを打つコマンドを_バージョンアップの種類_hotfix_を指定して実行すると_バージョンタグを打つコマンドの実行は_指定できるバージョンアップの種類は_patchとminorとmajor_であることを示すエラーで失敗する_バージョンタグを打つコマンドを_バージョンアップの種類_patch_を指定して実行すると_バージョンタグを打つコマンドが出力するバージョンタグは_v1ドット4ドット3_になる(
-        self, record_case, remote_tag_repository
+        self, record_steps, remote_tag_repository
     ):
-        record_case(
-            kind="部品間結合テスト",
-            normal_or_abnormal="異常系",
-            perspectives=["回復確認"],
+        record_steps(
             items=[
                 ("Given", "リモートにバージョンタグが `v1.4.2` だけあるとき"),
                 (
