@@ -2,7 +2,7 @@
 
 # keyandnotes-tools テスト対象の定義
 
-## [keyandnotes-tools] 仕様テスト
+## [keyandnotes-tools] ロジックテスト
 
 - バージョンタグ
   - **選定**：最新バージョンの選定
@@ -36,6 +36,6 @@
     - ドキュメントだけの変更
     - コードの変更
 
-## [keyandnotes-tools] 復旧テスト
+## [keyandnotes-tools] リカバリーテスト
 
 なし

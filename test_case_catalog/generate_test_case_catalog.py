@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 
-FIXED_MAJORS = ("シナリオテスト", "復旧テスト", "保護テスト")
+FIXED_MAJORS = ("シナリオテスト", "リカバリーテスト", "クリティカルテスト")
 LANGUAGES = ("TypeScript", "Python", "C#", "Kotlin", "Go", "Dart")
 
 KEY_GIVEN = "Given"
