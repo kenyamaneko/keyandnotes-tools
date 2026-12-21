@@ -19,7 +19,7 @@ concurrency:
 jobs:
   create_version_tag:
     name: Create version tag
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 5
     permissions:
       contents: write

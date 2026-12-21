@@ -12,7 +12,7 @@ concurrency:
 jobs:
   changes:
     name: Detect Code Change
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 5
     outputs:
       code: ${{ steps.detect.outputs.changed }}
@@ -38,7 +38,7 @@ jobs:
     needs: changes
     # 依存するジョブの失敗でスキップされたジョブは必須のステータスチェックの合格扱いになるため、変更判定が失敗したときもこのジョブを実行して失敗させる
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     steps:
       - name: Fail when change detection failed
@@ -80,7 +80,7 @@ jobs:
     needs: changes
     # 依存するジョブの失敗でスキップされたジョブは必須のステータスチェックの合格扱いになるため、変更判定が失敗したときもこのジョブを実行して失敗させる
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     steps:
       - name: Fail when change detection failed
