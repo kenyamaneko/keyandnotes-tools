@@ -62,7 +62,7 @@ jobs:
 
   deploy:
     needs: version_tag
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-2
     timeout-minutes: 10
     steps:
       - name: Show deployed version tag
